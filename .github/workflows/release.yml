@@ -125,6 +125,13 @@ jobs:
           mkdir -p dist
           cargo deb --locked --no-build --output dist/
 
+      - name: DRY RUN smoke test the packaged FFmpeg
+        run: |
+          dpkg -x dist/*.deb deb-test
+          bash packaging/ffmpeg/smoke.sh deb-test/usr/lib/cutlet assets/Vazirmatn-Regular.ttf
+          cmp ffmpeg-package/ffmpeg-linux.tar.gz deb-test/usr/lib/cutlet/ffmpeg/cutlet-ffmpeg-linux-x86_64.tar.gz
+          echo "PACKAGED LINUX OK"
+
       - uses: actions/upload-artifact@v7
         with:
           path: dist/*.deb
@@ -175,6 +182,20 @@ jobs:
           & $iscc.FullName "/DAppVersion=$env:VERSION" packaging\windows\cutlet.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: DRY RUN install silently
+        shell: pwsh
+        run: |
+          $p = Start-Process -Wait -PassThru dist\cutlet-windows-x86_64-setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\cutlet-test'
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          Get-ChildItem -Recurse C:\cutlet-test | Select-Object FullName, Length
+
+      - name: DRY RUN smoke test the installed FFmpeg
+        shell: bash
+        run: |
+          bash packaging/ffmpeg/smoke.sh /c/cutlet-test/ffmpeg assets/Vazirmatn-Regular.ttf
+          cmp ffmpeg-package/ffmpeg-windows.tar.gz /c/cutlet-test/ffmpeg/cutlet-ffmpeg-windows-x86_64.tar.gz
+          echo "INSTALLED WINDOWS OK"
+
       # The bare program is what installed copies of 0.2.x download to update themselves.
       - uses: actions/upload-artifact@v7
         with:
@@ -191,7 +212,7 @@ jobs:
   macos:
     name: Build macOS (dmg)
     needs: [check-version, ffmpeg]
-    if: needs.check-version.outputs.should_release == 'true'
+    if: false
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -269,6 +290,15 @@ jobs:
           plutil -lint "$app/Contents/Info.plist"
           codesign --force --sign - "$app"
 
+      - name: DRY RUN smoke test the bundled FFmpeg
+        run: |
+          lipo -info staging/Cutlet.app/Contents/MacOS/*
+          ls -l staging/Cutlet.app/Contents/Resources/ffmpeg
+          bash packaging/ffmpeg/smoke.sh staging/Cutlet.app/Contents/MacOS assets/Vazirmatn-Regular.ttf
+          echo "BUNDLED MACOS ARM64 OK"
+          arch -x86_64 bash packaging/ffmpeg/smoke.sh staging/Cutlet.app/Contents/MacOS assets/Vazirmatn-Regular.ttf
+          echo "BUNDLED MACOS X86_64 OK"
+
       - name: Package dmg
         run: |
           mkdir -p dist
@@ -313,6 +343,7 @@ jobs:
         run: ls -lR dist
 
       - name: Create release
+        if: false
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.check-version.outputs.version }}
