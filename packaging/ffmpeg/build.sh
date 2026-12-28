@@ -119,6 +119,7 @@ esac
 # Only our own static libraries: nothing from the build machine may slip into the binaries.
 pkgconfig_dir="$deps/lib/pkgconfig"
 case "$system" in
+  MINGW-cross) ;; # Linux has no cygpath, and the path is already a Unix one.
   MINGW* | MSYS*) pkgconfig_dir="$(cygpath -u "$pkgconfig_dir")" ;;
 esac
 export PKG_CONFIG_PATH="$pkgconfig_dir"
